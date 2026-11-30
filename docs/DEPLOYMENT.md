@@ -11,6 +11,8 @@
 7. Verify the deployed page with `python scripts/verify-deploy.py --artifact ... --target preview`.
 8. After preview approval, alias the production domain in Vercel and rerun `python scripts/verify-deploy.py --artifact ... --target production`.
 
+Publication requires lowercase slugs made of letters, numbers, and hyphens. Routes use the same path segments, and each published index path must be `<slug>.json` inside `site/published`. The build stops when a path escapes its output directory.
+
 ## Vercel validation
 
 Use `.vercel/output/` as the deployable prebuilt bundle. Validate:

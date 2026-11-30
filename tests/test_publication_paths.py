@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import json
+import runpy
+from pathlib import Path
+
+import pytest
+
+from artifacts import confined_path, load_release_artifact
+from config import Config
+from exceptions import ArtifactSchemaError
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize(
+    ("slug", "route"),
+    [
+        ("../outside", "/insights/outside"),
+        ("safe", "/insights/../outside"),
+        ("safe", "//outside"),
+    ],
+)
+def test_release_artifact_rejects_unsafe_publication_identity(
+    tmp_path: Path, slug: str, route: str
+):
+    artifact = {
+        "title": "Synthetic article",
+        "slug": slug,
+        "route": route,
+        "content_type": "guide",
+        "body_html": "<p>Synthetic body</p>",
+        "meta_title": "Synthetic article",
+        "meta_description": "Synthetic description",
+        "json_ld": '{"@type":"Article"}',
+        "target_keywords": ["synthetic"],
+        "published_date": "2026-03-20",
+        "citation_score": 80,
+        "word_count": 100,
+        "canonical_url": "https://example.com/insights/safe",
+        "source_run_id": "synthetic-test",
+        "status": "release_ready",
+        "review_notes": [],
+    }
+    path = tmp_path / "artifact.json"
+    path.write_text(json.dumps(artifact))
+
+    with pytest.raises(ArtifactSchemaError):
+        load_release_artifact(path)
+
+
+def test_confined_publication_path_rejects_traversal_and_symlinks(tmp_path: Path):
+    published = tmp_path / "published"
+    published.mkdir()
+    outside = tmp_path / "outside.json"
+    outside.write_text("{}")
+    (published / "linked.json").symlink_to(outside)
+
+    with pytest.raises(ValueError, match="escapes"):
+        confined_path(published, "../outside.json")
+    with pytest.raises(ValueError, match="escapes"):
+        confined_path(published, "linked.json")
+
+
+def test_site_builder_rejects_unsafe_routes_and_index_paths(tmp_path: Path):
+    builder = runpy.run_path(str(ROOT / "scripts" / "build-site.py"))
+    write_route = builder["_write_route"]
+    load_entries = builder["_load_entries"]
+    output_dir = tmp_path / "dist"
+    output_dir.mkdir()
+    published_dir = tmp_path / "published"
+    published_dir.mkdir()
+    load_entries.__globals__["author_profile"] = lambda _config: {}
+
+    with pytest.raises(ValueError, match="safe absolute site path"):
+        write_route(output_dir, "/../../outside", "injected")
+    assert not (tmp_path / "outside" / "index.html").exists()
+
+    with pytest.raises(ValueError, match="path must match its slug"):
+        load_entries(
+            [{"slug": "safe", "path": "../../outside.json"}],
+            published_dir,
+            Config.load(ROOT / "config.yaml"),
+        )

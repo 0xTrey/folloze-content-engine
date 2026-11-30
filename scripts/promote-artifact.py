@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from artifacts import load_release_artifact  # noqa: E402
+from artifacts import confined_path, load_release_artifact  # noqa: E402
 from config import Config  # noqa: E402
 from content_calendar import Topic, load_calendar, mark_published  # noqa: E402
 from site_rendering import retarget_release_artifact  # noqa: E402
@@ -29,7 +29,7 @@ def main() -> int:
 
     published_dir = ROOT / "site" / "published"
     published_dir.mkdir(parents=True, exist_ok=True)
-    target_path = published_dir / f"{artifact.slug}.json"
+    target_path = confined_path(published_dir, f"{artifact.slug}.json")
     payload = asdict(artifact)
     payload["status"] = "published"
     payload["promoted_at"] = dt.datetime.now(dt.UTC).isoformat()
@@ -41,7 +41,7 @@ def main() -> int:
     if social_brief_path.exists():
         social_briefs_dir = published_dir / "social-briefs"
         social_briefs_dir.mkdir(parents=True, exist_ok=True)
-        social_brief_target = social_briefs_dir / f"{artifact.slug}.json"
+        social_brief_target = confined_path(social_briefs_dir, f"{artifact.slug}.json")
         social_brief_payload = json.loads(social_brief_path.read_text())
         social_brief_target.write_text(json.dumps(social_brief_payload, indent=2))
         (social_briefs_dir / "latest.json").write_text(json.dumps(social_brief_payload, indent=2))

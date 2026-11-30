@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import shutil
 import sys
 from email.utils import format_datetime
@@ -15,7 +16,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from artifacts import load_release_artifact  # noqa: E402
+from artifacts import (  # noqa: E402
+    SAFE_ROUTE_PATTERN,
+    SAFE_SLUG_PATTERN,
+    confined_path,
+    load_release_artifact,
+)
 from config import Config  # noqa: E402
 from site_rendering import (  # noqa: E402
     absolute_url,
@@ -203,8 +209,18 @@ def _load_entries(
     author = author_profile(config)
     entries: list[dict[str, object]] = []
     for manifest_entry in manifest_entries:
-        artifact_path = published_dir / manifest_entry["path"]
+        if not isinstance(manifest_entry, dict):
+            raise ValueError("published index entry must be an object")
+        slug = manifest_entry.get("slug")
+        artifact_name = manifest_entry.get("path")
+        if not isinstance(slug, str) or not re.fullmatch(SAFE_SLUG_PATTERN, slug):
+            raise ValueError("published index entry has an invalid slug")
+        if artifact_name != f"{slug}.json":
+            raise ValueError("published index path must match its slug")
+        artifact_path = confined_path(published_dir, artifact_name)
         artifact = retarget_release_artifact(load_release_artifact(artifact_path), config)
+        if artifact.slug != slug:
+            raise ValueError("published artifact slug does not match its index entry")
         body_html = normalize_article_body(artifact.body_html)
         entries.append(
             {
@@ -235,11 +251,13 @@ def _render_template(environment: Environment, template_name: str, **context: ob
 
 
 def _write_route(output_dir: Path, route: str, html: str) -> None:
+    if not isinstance(route, str) or (route != "/" and not re.fullmatch(SAFE_ROUTE_PATTERN, route)):
+        raise ValueError("route must be a safe absolute site path")
     normalized = route.strip("/")
     if not normalized:
-        target = output_dir / "index.html"
+        target = confined_path(output_dir, "index.html")
     else:
-        target = output_dir / normalized / "index.html"
+        target = confined_path(output_dir, f"{normalized}/index.html")
         target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(html)
 
