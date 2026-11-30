@@ -9,7 +9,7 @@ from email.utils import format_datetime
 from pathlib import Path
 
 from bs4 import BeautifulSoup
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -24,6 +24,7 @@ from site_rendering import (  # noqa: E402
     build_author_page_json_ld,
     build_generic_page_json_ld,
     extract_takeaways,
+    html_safe_json_ld,
     normalize_article_body,
     publisher_profile_dict,
     retarget_release_artifact,
@@ -187,12 +188,15 @@ def build_site() -> int:
 
 
 def _environment(template_dir: Path) -> Environment:
-    return Environment(
+    environment = Environment(
         loader=FileSystemLoader(str(template_dir)),
         undefined=StrictUndefined,
+        autoescape=select_autoescape(["html", "xml"]),
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    environment.filters["html_safe_json_ld"] = html_safe_json_ld
+    return environment
 
 
 def _load_entries(

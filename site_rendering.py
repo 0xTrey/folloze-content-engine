@@ -6,7 +6,9 @@ import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+import nh3
 from bs4 import BeautifulSoup, Tag
+from markupsafe import Markup
 
 from authors import primary_author_profile
 from config import Config
@@ -16,6 +18,33 @@ if TYPE_CHECKING:
 
 
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
+_ARTICLE_HTML_CLEANER = nh3.Cleaner(
+    tags={
+        "a", "b", "blockquote", "br", "cite", "code", "dd", "div", "dl", "dt", "em",
+        "figcaption", "figure", "h2", "h3", "h4", "h5", "h6", "hr", "i", "li", "ol",
+        "p", "pre", "q", "section", "small", "span", "strong", "sub", "sup", "table",
+        "tbody", "td", "th", "thead", "time", "tr", "u", "ul",
+    },
+    clean_content_tags={
+        "embed", "form", "iframe", "math", "noscript", "object", "script", "style", "svg",
+        "template",
+    },
+    attributes={
+        "a": {"href", "title", "target"},
+        "div": {"class", "data-key-takeaways"},
+        "section": {"class", "id", "data-key-takeaways"},
+        "span": {"class"},
+        "h2": {"id"},
+        "h3": {"id"},
+        "h4": {"id"},
+        "h5": {"id"},
+        "h6": {"id"},
+        "time": {"datetime"},
+        "ul": {"data-key-takeaways"},
+    },
+    url_schemes={"http", "https", "mailto"},
+    link_rel="noopener noreferrer",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +131,12 @@ def normalize_article_body(body_html: str) -> str:
         heading.name = "h2"
     for table in soup.find_all("table"):
         _normalize_table(table, soup)
-    return str(soup)
+    return _ARTICLE_HTML_CLEANER.clean(str(soup))
+
+
+def html_safe_json_ld(value: str) -> Markup:
+    """Keep JSON-LD valid while preventing a script element from closing early."""
+    return Markup(value.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e"))
 
 
 def extract_takeaways(body_html: str, limit: int = 4) -> list[str]:

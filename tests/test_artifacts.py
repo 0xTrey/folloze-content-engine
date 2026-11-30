@@ -109,11 +109,11 @@ def test_load_release_artifact_ignores_publish_metadata(tmp_path: Path) -> None:
 
 def test_build_site_generates_output(repo_copy: Path) -> None:
     artifact = {
-        "title": "Title",
+        "title": "Title <img src=x onerror=alert(1)>",
         "slug": "title",
         "route": "/insights/title",
         "content_type": "guide",
-        "body_html": "<p>Hello</p>",
+        "body_html": '<p onclick="alert(2)">Hello</p><script>alert(3)</script>',
         "meta_title": "Meta",
         "meta_description": "Desc",
         "json_ld": '{"@context":"https://schema.org","@type":"Article"}',
@@ -156,7 +156,12 @@ def test_build_site_generates_output(repo_copy: Path) -> None:
         cwd=repo_copy,
         check=True,
     )
-    assert (repo_copy / "site" / "dist" / "insights" / "title" / "index.html").exists()
+    article_path = repo_copy / "site" / "dist" / "insights" / "title" / "index.html"
+    assert article_path.exists()
+    article_html = article_path.read_text()
+    assert "&lt;img src=x onerror=alert(1)&gt;" in article_html
+    assert "<script>alert(3)</script>" not in article_html
+    assert 'onclick="alert(2)"' not in article_html
     assert (repo_copy / "site" / "dist" / "social-briefs" / "title.json").exists()
     assert (repo_copy / "site" / "dist" / "social-briefs" / "latest.json").exists()
     deployment_manifest = json.loads(
