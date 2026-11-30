@@ -22,6 +22,9 @@ from site_rendering import (
 )
 from social_brief import build_social_brief, social_brief_payload
 
+SAFE_SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+SAFE_ROUTE_PATTERN = r"^/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*$"
+
 ARTIFACT_SCHEMA = {
     "type": "object",
     "required": [
@@ -44,8 +47,8 @@ ARTIFACT_SCHEMA = {
     ],
     "properties": {
         "title": {"type": "string"},
-        "slug": {"type": "string"},
-        "route": {"type": "string"},
+        "slug": {"type": "string", "pattern": SAFE_SLUG_PATTERN},
+        "route": {"type": "string", "pattern": SAFE_ROUTE_PATTERN},
         "content_type": {"type": "string"},
         "body_html": {"type": "string"},
         "meta_title": {"type": "string"},
@@ -61,6 +64,17 @@ ARTIFACT_SCHEMA = {
         "review_notes": {"type": "array", "items": {"type": "string"}},
     },
 }
+
+
+def confined_path(root: Path, child: str) -> Path:
+    """Reject traversal and symlink escapes present when the path is checked."""
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("publication root must be a real directory")
+    resolved_root = root.resolve()
+    resolved_child = (root / child).resolve()
+    if not resolved_child.is_relative_to(resolved_root):
+        raise ValueError("publication path escapes its output directory")
+    return resolved_child
 
 
 @dataclass(slots=True)
