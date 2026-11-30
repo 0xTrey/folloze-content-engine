@@ -27,27 +27,32 @@ def main() -> int:
     config = Config.load(ROOT / "config.yaml")
     artifact = retarget_release_artifact(load_release_artifact(artifact_path), config)
 
-    published_dir = ROOT / "site" / "published"
+    site_dir = confined_path(ROOT, "site")
+    published_dir = confined_path(site_dir, "published")
     published_dir.mkdir(parents=True, exist_ok=True)
     target_path = confined_path(published_dir, f"{artifact.slug}.json")
+    index_path = confined_path(published_dir, "index.json")
+    social_brief_path = artifact_path.with_name("social-brief.json")
+    social_brief_target: Path | None = None
+    latest_social_brief_path: Path | None = None
+    if social_brief_path.exists():
+        social_briefs_dir = confined_path(published_dir, "social-briefs")
+        social_briefs_dir.mkdir(parents=True, exist_ok=True)
+        social_brief_target = confined_path(published_dir, f"social-briefs/{artifact.slug}.json")
+        latest_social_brief_path = confined_path(published_dir, "social-briefs/latest.json")
+
     payload = asdict(artifact)
     payload["status"] = "published"
     payload["promoted_at"] = dt.datetime.now(dt.UTC).isoformat()
 
     target_path.write_text(json.dumps(payload, indent=2))
-    social_brief_path = artifact_path.with_name("social-brief.json")
-    social_brief_target: Path | None = None
     social_brief_url: str | None = None
-    if social_brief_path.exists():
-        social_briefs_dir = published_dir / "social-briefs"
-        social_briefs_dir.mkdir(parents=True, exist_ok=True)
-        social_brief_target = confined_path(social_briefs_dir, f"{artifact.slug}.json")
+    if social_brief_target is not None and latest_social_brief_path is not None:
         social_brief_payload = json.loads(social_brief_path.read_text())
         social_brief_target.write_text(json.dumps(social_brief_payload, indent=2))
-        (social_briefs_dir / "latest.json").write_text(json.dumps(social_brief_payload, indent=2))
+        latest_social_brief_path.write_text(json.dumps(social_brief_payload, indent=2))
         social_brief_url = f"{config.site.origin}/social-briefs/{artifact.slug}.json"
 
-    index_path = published_dir / "index.json"
     manifest = json.loads(index_path.read_text()) if index_path.exists() else {"artifacts": []}
     entries = {entry["path"]: entry for entry in manifest.get("artifacts", [])}
     entries[f"{artifact.slug}.json"] = {
