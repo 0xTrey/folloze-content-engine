@@ -62,6 +62,16 @@ def test_confined_publication_path_rejects_traversal_and_symlinks(tmp_path: Path
         confined_path(published, "linked.json")
 
 
+def test_confined_publication_path_rejects_symlinked_root(tmp_path: Path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    published = tmp_path / "published"
+    published.symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="real directory"):
+        confined_path(published, "article.json")
+
+
 def test_site_builder_rejects_unsafe_routes_and_index_paths(tmp_path: Path):
     builder = runpy.run_path(str(ROOT / "scripts" / "build-site.py"))
     write_route = builder["_write_route"]

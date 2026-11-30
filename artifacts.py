@@ -68,6 +68,8 @@ ARTIFACT_SCHEMA = {
 
 def confined_path(root: Path, child: str) -> Path:
     """Resolve a publication path without allowing traversal or symlink escapes."""
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("publication root must be a real directory")
     resolved_root = root.resolve()
     resolved_child = (root / child).resolve()
     if not resolved_child.is_relative_to(resolved_root):
