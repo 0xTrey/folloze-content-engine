@@ -6,6 +6,7 @@
 2. Promote the artifact into `site/published` with `python scripts/promote-artifact.py --artifact ...`.
 3. Build the static bundle with `python scripts/build-site.py`.
 4. Review `site/dist/` and `site/dist/deployment-manifest.json`.
+   The build strips executable article HTML, escapes text, and protects JSON-LD. Review the rendered page for formatting changes.
 5. Export the Vercel prebuilt bundle with `python scripts/export-vercel.py`.
 6. Deploy with `vercel deploy --prebuilt`.
 7. Verify the deployed page with `python scripts/verify-deploy.py --artifact ... --target preview`.

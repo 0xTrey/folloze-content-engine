@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 from jsonschema import validate
 
 from config import Config
@@ -17,6 +17,7 @@ from site_rendering import (
     author_profile,
     build_article_json_ld,
     extract_takeaways,
+    html_safe_json_ld,
     normalize_article_body,
     retarget_release_artifact,
 )
@@ -141,9 +142,11 @@ def render_preview_html(
     environment = Environment(
         loader=FileSystemLoader(str(template_dir)),
         undefined=StrictUndefined,
+        autoescape=select_autoescape(["html", "xml"]),
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    environment.filters["html_safe_json_ld"] = html_safe_json_ld
     template = environment.get_template("insight.html")
     normalized_body = normalize_article_body(artifact.body_html)
     return template.render(
